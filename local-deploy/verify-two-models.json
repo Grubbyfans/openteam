@@ -1,0 +1,9 @@
+{
+  "chat": {"name": "Codex桌面联动验收-ChatGPT-DeepSeek", "mode": "independent"},
+  "roles": [
+    {"source": "temporary", "name": "ChatGPT验证员", "chatSite": "chatgpt", "systemPrompt": "你是连通性验证员。只处理无敏感信息的简短测试，回复使用中文。"},
+    {"source": "temporary", "name": "DeepSeek验证员", "chatSite": "deepseek", "systemPrompt": "你是连通性验证员。只处理无敏感信息的简短测试，回复使用中文。"}
+  ],
+  "task": {"target": "all", "content": "这是用户授权的 OpenTeam 与 Codex 桌面客户端联动测试。请回复：你的角色名称；计算 17+25 的结果；最后写 OPENTEAM_OK。不要使用工具或访问任何文件。"},
+  "options": {"waitForReplies": true, "activateChat": true, "openTeamPage": true, "timeoutMs": 90000}
+}

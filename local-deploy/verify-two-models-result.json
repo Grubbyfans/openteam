@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "error": {
+    "code": "cli_error",
+    "message": "以下人员不可用，请等待或恢复：ChatGPT验证员、DeepSeek验证员"
+  }
+}

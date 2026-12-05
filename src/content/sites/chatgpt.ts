@@ -12,8 +12,11 @@ const DEFAULT_INPUT_TIMEOUT_MS = 9000
 const DEFAULT_CLIPBOARD_TIMEOUT_MS = 900
 const DEFAULT_CLIPBOARD_POLL_MS = 40
 
+const LEGACY_EDITOR_SELECTOR = 'form[data-type="unified-composer"] #prompt-textarea[contenteditable="true"], #prompt-textarea.ProseMirror[contenteditable="true"]'
+const FALLBACK_EDITOR_SELECTOR = '.ProseMirror[contenteditable="true"][role="textbox"]'
+
 const CHATGPT_SELECTORS = {
-  editor: 'form[data-type="unified-composer"] #prompt-textarea[contenteditable="true"], #prompt-textarea.ProseMirror[contenteditable="true"]',
+  editor: `${LEGACY_EDITOR_SELECTOR}, ${FALLBACK_EDITOR_SELECTOR}`,
   sendButton:
     'button[data-testid="send-button"], button[aria-label*="发送"], button[aria-label*="Send"], button[aria-label*="提交"], button[aria-label*="Submit"]',
   response: '[data-message-author-role="assistant"]',
@@ -30,6 +33,9 @@ const CHATGPT_SELECTORS = {
   errorDialog: '[role="dialog"] .text-red-500, .error-message, [data-testid="error-message"]',
   blockedPage: 'title:contains("Access Denied"), .cloudflare-challenge, [data-testid="access-denied"]',
 }
+
+const MODERN_TURN_SELECTOR = '[data-talvt-turn-state="complete"]'
+const MODERN_USER_SELECTOR = '[class~="group/user-message"], [data-message-author-role="user"], [data-turn="user"]'
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'BUTTON', 'TEXTAREA', 'SVG'])
 
@@ -69,6 +75,7 @@ export function createChatGptAdapter(options: ChatGptAdapterOptions = {}): ChatS
       )
     return uniqueElements([
       ...(turnResponses.length > 0 ? turnResponses : [...document.querySelectorAll(CHATGPT_SELECTORS.response)]),
+      ...getModernChatGptResponseContainers(),
       ...standaloneImageResponses,
     ])
   }
@@ -78,7 +85,7 @@ export function createChatGptAdapter(options: ChatGptAdapterOptions = {}): ChatS
   }
 
   async function fillAndSend(content: string, autoSend = true): Promise<void> {
-    const editor = await waitForElement(CHATGPT_SELECTORS.editor, inputTimeoutMs)
+    const editor = await waitForElement(CHATGPT_SELECTORS.editor, inputTimeoutMs, isUsableChatGptEditor)
 
     setContentEditableText(editor, content)
     if (readEditorText(editor) !== content.trim()) {
@@ -108,6 +115,13 @@ export function createChatGptAdapter(options: ChatGptAdapterOptions = {}): ChatS
     fillAndSend,
     collectPromptDiagnostics,
   }
+}
+
+function isUsableChatGptEditor(element: HTMLElement): boolean {
+  if (element.matches(LEGACY_EDITOR_SELECTOR)) return true
+  const candidates = [...document.querySelectorAll<HTMLElement>(FALLBACK_EDITOR_SELECTOR)]
+    .filter(candidate => !candidate.closest('[hidden], [aria-hidden="true"]') && isVisibleInteractiveElement(candidate))
+  return candidates.length === 1 && candidates[0] === element
 }
 
 function checkChatGptStatus(): SiteStatusInfo {
@@ -142,7 +156,7 @@ async function readResponseTextFromCopy(node: Node, timeoutMs: number, pollMs: n
 }
 
 function findCopyButton(response: Element): HTMLButtonElement | undefined {
-  const turn = response.closest(CHATGPT_SELECTORS.turn) ?? response.parentElement
+  const turn = response.closest(CHATGPT_SELECTORS.turn) ?? response.closest(MODERN_TURN_SELECTOR) ?? response.parentElement
   const turnActionCopyButton = findTurnActionCopyButton(turn)
   if (turnActionCopyButton) return turnActionCopyButton
 
@@ -204,6 +218,16 @@ function extractCleanText(node: Node): string {
   return extractCleanTextFromDom(node, { skipTags: SKIP_TAGS })
 }
 
+function getModernChatGptResponseContainers(): Element[] {
+  const candidates = [...document.querySelectorAll(MODERN_TURN_SELECTOR)]
+    .flatMap(turn => [...turn.querySelectorAll('[data-spacing="activity"] [data-markdown-copy="contents"]')]
+      .filter(candidate => candidate.closest(MODERN_TURN_SELECTOR) === turn &&
+        !candidate.closest(MODERN_USER_SELECTOR) &&
+        !candidate.closest('[data-markdown-copy="exclude"]') &&
+        !candidate.closest(CHATGPT_SELECTORS.response)))
+  return candidates.filter(candidate => !candidates.some(other => other !== candidate && other.contains(candidate)))
+}
+
 function findResponseContainer(element: Element | null): Element | null {
   const turn = element?.closest(CHATGPT_SELECTORS.turn)
   const turnResponse = turn ? findPrimaryResponseInTurn(turn) : null
@@ -211,6 +235,9 @@ function findResponseContainer(element: Element | null): Element | null {
 
   const textResponse = findClosestMatchingAncestor(element, CHATGPT_SELECTORS.response)
   if (textResponse) return textResponse
+
+  const modernResponse = element && getModernChatGptResponseContainers().find(response => response === element || response.contains(element))
+  if (modernResponse) return modernResponse
 
   const imageResponse = findClosestMatchingAncestor(element, CHATGPT_SELECTORS.imageResponse)
   return imageResponse &&

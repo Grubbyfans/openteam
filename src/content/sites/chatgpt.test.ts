@@ -50,6 +50,61 @@ describe('ChatGPT site adapter', () => {
     expect(inputListener).toHaveBeenCalledTimes(1)
   })
 
+  it('fills and sends through a visible composer without the legacy id', async () => {
+    document.body.innerHTML = `
+      <div class="ProseMirror" contenteditable="true" role="textbox"></div>
+      <button data-testid="send-button">Send</button>
+    `
+    const editor = document.querySelector<HTMLElement>('.ProseMirror')!
+    vi.spyOn(editor, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
+    const onSend = vi.fn()
+    document.querySelector('button')!.addEventListener('click', onSend)
+
+    await createChatGptAdapter({ inputTimeoutMs: 300 }).fillAndSend('current composer')
+
+    expect(editor.textContent).toBe('current composer')
+    expect(onSend).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a hidden fallback composer', async () => {
+    document.body.innerHTML = `
+      <div hidden><div class="ProseMirror" contenteditable="true" role="textbox">hidden text</div></div>
+      <div class="ProseMirror" contenteditable="true" role="textbox"></div>
+    `
+    const editors = [...document.querySelectorAll<HTMLElement>('.ProseMirror')]
+    for (const editor of editors) vi.spyOn(editor, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
+
+    await createChatGptAdapter().fillAndSend('visible only', false)
+
+    expect(editors[0].textContent).toBe('hidden text')
+    expect(editors[1].textContent).toBe('visible only')
+  })
+
+  it('does not write into ambiguous visible fallback composers', async () => {
+    document.body.innerHTML = `
+      <div class="ProseMirror" contenteditable="true" role="textbox">first</div>
+      <div class="ProseMirror" contenteditable="true" role="textbox">second</div>
+    `
+    const editors = [...document.querySelectorAll<HTMLElement>('.ProseMirror')]
+    for (const editor of editors) vi.spyOn(editor, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
+
+    await expect(createChatGptAdapter({ inputTimeoutMs: 10 }).fillAndSend('do not write', false)).rejects.toThrow('Element not found')
+
+    expect(editors.map(editor => editor.textContent)).toEqual(['first', 'second'])
+  })
+
+  it('prefers the legacy composer when fallback composers also exist', async () => {
+    document.body.innerHTML = `
+      <div class="ProseMirror" contenteditable="true" role="textbox">other editor</div>
+      <form data-type="unified-composer"><div id="prompt-textarea" contenteditable="true"></div></form>
+    `
+
+    await createChatGptAdapter().fillAndSend('legacy composer', false)
+
+    expect(document.querySelector('#prompt-textarea')!.textContent).toBe('legacy composer')
+    expect(document.querySelector('.ProseMirror')!.textContent).toBe('other editor')
+  })
+
   it('waits for the ChatGPT send button before clicking', async () => {
     document.body.innerHTML = `
       <form data-type="unified-composer">
@@ -68,6 +123,64 @@ describe('ChatGPT site adapter', () => {
     await createChatGptAdapter({ inputTimeoutMs: 250 }).fillAndSend('hello', true)
 
     expect(clickListener).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads a completed modern reply without including the paired user message or controls', () => {
+    document.body.innerHTML = `
+      <div data-talvt-turn-state="complete">
+        <div data-spacing="activity">
+          <div class="group/user-message">
+            <div data-markdown-copy="contents">private user prompt<button aria-label="编辑消息">Edit</button></div>
+          </div>
+          <div><div data-markdown-copy="contents"><p>OT_GPT_FIX_OK</p></div></div>
+        </div>
+        <div data-markdown-copy="exclude"><button aria-label="复制">Copy</button><button aria-label="朗读">Read</button></div>
+      </div>
+    `
+    const adapter = createChatGptAdapter()
+    const reply = document.querySelector('p')!
+
+    expect(adapter.getAllAssistantReplies()).toEqual(['OT_GPT_FIX_OK'])
+    expect(adapter.findResponseContainer(reply)).toBe(reply.parentElement)
+    expect(adapter.findResponseContainer(document.querySelector('.group\\/user-message'))).toBeNull()
+  })
+
+  it('does not collect an unfinished modern reply or an unrelated markdown block', () => {
+    document.body.innerHTML = `
+      <div data-markdown-copy="contents">unrelated text</div>
+      <div data-talvt-turn-state="streaming"><div data-spacing="activity">
+        <div data-markdown-copy="contents"><p>partial reply</p></div>
+      </div></div>
+    `
+    const adapter = createChatGptAdapter()
+    expect(adapter.getAllAssistantReplies()).toEqual([])
+
+    document.querySelector('[data-talvt-turn-state]')!.setAttribute('data-talvt-turn-state', 'complete')
+    expect(adapter.getAllAssistantReplies()).toEqual(['partial reply'])
+  })
+
+  it('preserves a complete modern reply with nested markdown blocks', () => {
+    document.body.innerHTML = `
+      <div data-talvt-turn-state="complete"><div data-spacing="activity">
+        <div data-markdown-copy="contents"><p>Before</p><div data-markdown-copy="contents"><p>Nested</p></div><p>After</p></div>
+        <div data-markdown-copy="exclude"><div data-markdown-copy="contents">toolbar text</div></div>
+      </div></div>
+    `
+    const adapter = createChatGptAdapter()
+    expect(adapter.getResponseContainers()).toHaveLength(1)
+    expect(adapter.getAllAssistantReplies()[0]).toContain('Before')
+    expect(adapter.getAllAssistantReplies()[0]).toContain('Nested')
+    expect(adapter.getAllAssistantReplies()[0]).toContain('After')
+    expect(adapter.getAllAssistantReplies()[0]).not.toContain('toolbar text')
+  })
+
+  it('does not duplicate a legacy response inside a modern turn', () => {
+    document.body.innerHTML = `
+      <div data-talvt-turn-state="complete"><div data-spacing="activity">
+        <div data-message-author-role="assistant"><div data-markdown-copy="contents"><p>one reply</p></div></div>
+      </div></div>
+    `
+    expect(createChatGptAdapter().getAllAssistantReplies()).toEqual(['one reply'])
   })
 
   it('reads assistant markdown replies without action button text', () => {

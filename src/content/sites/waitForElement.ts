@@ -17,14 +17,15 @@ export function querySelectorFirstMatching(selectors: string, predicate: (elemen
   return null
 }
 
-export function waitForElement(selectors: string, timeoutMs: number): Promise<HTMLElement> {
-  const immediate = querySelectorFirst(selectors)
+export function waitForElement(selectors: string, timeoutMs: number, predicate?: (element: HTMLElement) => boolean): Promise<HTMLElement> {
+  const findElement = () => predicate ? querySelectorFirstMatching(selectors, predicate) : querySelectorFirst(selectors)
+  const immediate = findElement()
   if (immediate) return Promise.resolve(immediate)
 
   return new Promise((resolve, reject) => {
     const startedAt = Date.now()
     const timer = window.setInterval(() => {
-      const element = querySelectorFirst(selectors)
+      const element = findElement()
       if (element) {
         window.clearInterval(timer)
         resolve(element)

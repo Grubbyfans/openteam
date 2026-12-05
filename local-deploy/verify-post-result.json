@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "error": {
+    "code": "cli_error",
+    "message": "等待 OpenTeam 扩展响应超时。"
+  }
+}
