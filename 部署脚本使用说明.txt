@@ -1,0 +1,60 @@
+﻿OpenTeam 启停与新电脑部署（Windows / macOS）
+
+一、日常使用
+Windows：双击项目根目录 start-openteam.cmd，在打开的终端中运行服务并每2秒刷新状态；stop-openteam.cmd 可从另一终端停止。
+macOS：双击 start-openteam.command 在Terminal中运行服务，stop-openteam.command 停止。首次若文件没有执行权限，在该目录运行 chmod +x *.command。
+启动后打开Chrome的OpenTeam工作台，开启本机智能体控制；保持网页模型登录，再在Codex桌面调用openteam-control。
+服务与状态终端中的Node是同一个进程：按Ctrl+C或关闭该终端/标签页即可停服。最小化不会停服；macOS若询问是否终止进程，需要确认终止该服务。start-openteam重复运行不会重复启动进程；stop-openteam重复运行提示已停止。脚本仅控制127.0.0.1:19305，不开启局域网或公网访问。
+Windows旧入口 local-deploy/Start-OpenTeam.ps1 继续可用，已改为调用跨平台脚本。
+
+二、新电脑首次初始化
+先安装：Node.js 24或更新版本（包含npm，https://nodejs.org/）、Chrome、Codex桌面。Mac支持Apple Silicon和Intel的标准Node安装路径；脚本自身不依赖Python或Git。
+完整解压 OpenTeam-Windows-macOS-Portable.zip 到自己的可写目录。不要直接在ZIP预览中运行，不要只复制快捷入口。
+Windows双击 setup-openteam.cmd；macOS双击 setup-openteam.command（也可在Terminal中运行 sh setup-openteam.command）。
+初始化会依次：npm ci -> 类型检查 -> 构建dist -> 打包扩展ZIP -> 安装用户级@afumu/openteamcli -> 安装用户级Codex Skill -> 在当前终端运行daemon。完成安装后状态终端会持续运行，请保持打开。
+需要网络下载npm依赖；不改全局npm镜像、不修改shell配置、不需要管理员权限。失败会停止并显示错误，解决后重新运行setup-openteam。
+
+三、仍需手动完成的步骤
+Chrome打开 chrome://extensions，开启开发者模式，加载项目dist目录；扩展ZIP必须先解压，不能直接加载ZIP。
+打开OpenTeam工作台，开启本机智能体控制，端口19305；自行登录ChatGPT、DeepSeek等账号，完成必要的验证码。
+Codex新Skill应在下一轮可用；若列表未刷新，重启Codex客户端。
+Windows/macOS系统若拦截脚本，先查看脚本和来源，再按系统提示决定；脚本不会自动绕过系统安全策略。
+
+四、安装范围与Codex调用
+Windows CLI用户级目录：当前用户AppData/Roaming/npm；macOS：~/.local（入口~/.local/bin/openteamcli）。不会写入系统级/usr/local或修改全局npm prefix。
+Skill安装到 $CODEX_HOME/skills/openteam-control（未设置时~/.codex/skills/openteam-control），并创建~/.agents/skills发现链接。
+已有与仓库一致的Skill会增加“本机部署信息”；已有自定义Skill保留，不覆盖。发现目录已有独立Skill也会保留并提示。
+新增本机信息包括node、CLI及启动脚本的绝对路径，因此Codex桌面不依赖GUI是否继承npm的PATH。不要把安装后的用户Skill作为便携包复制到另一电脑；让新电脑运行setup-openteam生成自己的路径。
+CLI采用仓库package.json指定的npm版本（当前0.1.0），使用单次官方npm源；没有升级项目依赖。
+
+五、检查与排错
+在项目根目录执行：node local-deploy/openteam-deploy.mjs check
+启动/停止也可用：node local-deploy/openteam-deploy.mjs start 或 stop。start会打开独立状态终端后返回，供Codex调用；run在当前终端直接运行服务，不启动后台子进程。
+手动重新打包已构建扩展：node local-deploy/openteam-deploy.mjs pack。
+机器配置：local-deploy/.runtime/config.json；前台PID记录：foreground-端口.json。实时状态显示在终端，旧版daemon.stderr.log/daemon.stdout.log仅为历史日志；终端不显示任务正文或令牌。
+扩展ZIP：local-deploy/.runtime/OpenTeam-Chrome-Extension.zip，内含dist目录。
+服务未连接扩展时，启动会如实提示“扩展未连接”，不把daemon启动成功当成网页模型验收通过。
+端口被其他服务占用时脚本拒绝接管，不强制终止；关闭使用原版令牌接口，未读取或显示令牌内容。
+Windows原版daemon入口的文件URL问题通过独立runner调用导出函数规避，不修改npm包。
+
+六、迁移、更新与隐私
+便携包包含当前源码及已经实测通过的ChatGPT兼容补丁和dist，不含.git、node_modules、运行日志、控制令牌、Cookie、账号或聊天数据。
+portable包不含Git历史，不能直接git pull；需要更新时先保留本地改动，再换用新的源码包/仓库并重新构建，避免覆盖ChatGPT补丁。
+setup-openteam会重新构建生成目录dist和依赖目录node_modules，不清空Chrome扩展存储。更新扩展后在Chrome重新加载，关闭旧工作台，只打开一个新工作台。
+不要在服务运行时移动项目目录。移动后先stop-openteam，再在新路径运行setup-openteam，更新本机配置和Skill路径；Chrome也需重新确认加载目录。
+Mac上当前ChatGPT/DeepSeek网站DOM可能与Windows账号界面不同，真实网页收发应在Mac再次验收；不能以脚本静态兼容代替Mac实测。
+OpenTeam原版权限较广，/ext WebSocket认证限制仍存在；建议按需启动，用完停止。源代码和任务传输边界见原本本地使用说明。
+PolyForm Noncommercial 1.0.0许可证保留，使用须遵守原项目许可证。
+
+七、交付验证记录
+Windows已在新的独立用户目录、带空格的解压路径中完成setup全流程：依赖安装、类型检查、扩展构建及ZIP、用户级CLI、Skill复制/发现链接、服务启动。另已验证重复启停不重复启动、停止后端口释放、拒绝接管和关闭其他端口服务。测试服务19316已关闭，原19305工作服务不受影响。
+macOS入口已完成POSIX shell语法检查；便携ZIP中的.command设置为0755，部署逻辑无Windows用户名/盘符硬编码，Mac使用系统ditto打包。当前没有Mac实机，Mac启动、Skill桌面发现及网页收发均需实际验收，不能标为已经通过。
+原项目完整测试中的两个CLI导入错误及Windows路径断言问题仍未修改；部署构建和对应ChatGPT定向验证结果不代表完整测试全部通过。
+本次隔离安装npm审计提示42项（5低、2中、32高、3严重，含开发依赖）；未进行依赖升级或audit fix。这是安装时报告，未做额外漏洞可达性审计，仍属已知未解决风险。
+补充：多Node环境中，脚本仅为自己的进程及npm子进程调整PATH顺序，不修改系统PATH；已模拟错误Node优先并完成重复初始化。Windows .cmd入口也已实际验证。
+
+八、前台服务补充说明
+如果启动时发现旧版空闲后台daemon，会通过令牌接口正常关闭，再转到状态终端；仍有待处理控制请求则拒绝切换，等待完成后重试。
+已经在状态终端运行时，不再启动第二份；如果手动双击又开了重复窗口，它会提示原服务位置并退出，关闭重复窗口不会停止原窗口中的服务。
+stop-openteam或CLI daemon stop会关闭服务并结束它的前台进程；关闭Chrome工作台只会断开扩展连接，本地服务继续运行并显示“未连接”。
+Windows已实测实时连接/请求数、Ctrl+C停服、独立状态窗口启动、外部stop终止前台、进程结束端口释放与无孤儿服务。macOS .command使用exec令终端进程直接承载服务，并处理SIGHUP；当前仍未做Mac实机验证。

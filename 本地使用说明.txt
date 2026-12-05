@@ -123,7 +123,7 @@ CLI 只显式读取 --file 提供的 JSON，不会由这些命令自动扫描上
 
 九、验证状态
 详见本文末尾“最终验收记录”；未标记成功的功能不得视为已验证。
-类型检查与生产构建已通过。定向测试 3 个文件、12 个测试通过；CLI 测试文件在 Vitest 导入阶段报 SyntaxError，未改源码绕过，也未宣称全部测试通过。
+类型检查与生产构建已通过。定向测试 3 个文件、12 个测试通过；CLI 测试文件在 Vitest 导入阶段报 SyntaxError，未改源码绕过，也未宣称全部测试通过。
 
 最终验收记录（当前仍待网页端确认）
 已验证：源码克隆、用户级 CLI/Skill 文件安装、Skill 与仓库原文一致（仅换行差异）、用户级 .agents 路径链接、Node 24 类型检查和生产构建、daemon 回环监听、无令牌 HTTP 命令 401。
@@ -131,13 +131,13 @@ CLI 只显式读取 --file 提供的 JSON，不会由这些命令自动扫描上
 测试群：chat-36842853-cc77-4de3-b21d-8a512041b8fb。
 测试任务：msg-aae57594-37d4-4317-b42a-2104ae638aa6。
 已验证：task post 的测试消息写入扩展群聊；截至记录时两个角色 thinking、消息 pending，尚未收到网页回复。task post 本身仍未返回，不能宣称网页发送/回复全链路通过。
-待验收：ChatGPT 和 DeepSeek 真实网页回复；Skill 在客户端选择器识别/自动调用；Gemini、Claude 登录与端到端任务。
+待验收：ChatGPT 和 DeepSeek 真实网页回复；Skill 在客户端选择器识别/自动调用；Gemini、Claude 登录与端到端任务。
+
 
-
-最新结果：task wait 等待45秒后 timedOut=true，receivedRoleIds=[]，两个角色仍 pending；未证明网页模型收到并回复。已请求用户检查 iframe 及 Skill 选择器，待用户反馈后继续。没有重复发送测试任务。
+最新结果：task wait 等待45秒后 timedOut=true，receivedRoleIds=[]，两个角色仍 pending；未证明网页模型收到并回复。已请求用户检查 iframe 及 Skill 选择器，待用户反馈后继续。没有重复发送测试任务。
 
 桌面 Skill 识别验收更新：Codex 本轮技能目录已实际加载 openteam-control，本会话已按其指引调用 CLI；用户也确认界面显示已安装。因此桌面 Skill 识别现已验证。网页模型回复仍未通过。
-角色“等待连接”排查：先点击成员卡片的 ↻（刷新成员窗口），再选中成员查看实际网页；若登录/验证码未完成，先在同一 Chrome 配置顶层登录后返回刷新。不要把“回复中”当作网页已生成，不要重复发布悬挂任务。
+角色“等待连接”排查：先点击成员卡片的 ↻（刷新成员窗口），再选中成员查看实际网页；若登录/验证码未完成，先在同一 Chrome 配置顶层登录后返回刷新。不要把“回复中”当作网页已生成，不要重复发布悬挂任务。
 
 最新验收结论（覆盖前文较早的待验收状态）
 1. 已验证 Codex 桌面 Skill 识别，并实际按 openteam-control 指引执行全局 CLI。
@@ -149,15 +149,15 @@ CLI 只显式读取 --file 提供的 JSON，不会由这些命令自动扫描上
 5. Gemini、Claude 未进行实际登录/收发测试。
 6. 未验证完整四站点群聊或多轮协作。当前可使用已验证的 DeepSeek 角色；不要将 ChatGPT 适配失败误判为 Skill 安装失败。
 7. Chrome 扩展重载后的 No SW 已通过关闭旧页面/恢复扩展运行状态解决到当前可连接、可收发程度；长期稳定性未验证。
-8. 不改业务源码范围内剩余：ChatGPT网页适配兼容性需进一步只读诊断或上游原版更新；Gemini/Claude需用户登录后继续验收。未授权二次开发，未自行修补选择器。
+8. 不改业务源码范围内剩余：ChatGPT网页适配兼容性需进一步只读诊断或上游原版更新；Gemini/Claude需用户登录后继续验收。未授权二次开发，未自行修补选择器。
 
 ChatGPT 最小兼容补丁（用户接受方案后实施）
 已根据实际DOM增加无#prompt-textarea的 .ProseMirror[contenteditable=true][role=textbox] fallback，保留旧规则优先；fallback仅选择唯一可见、非hidden/aria-hidden编辑器。改动在chatgpt.ts、waitForElement.ts及chatgpt.test.ts，无新依赖、无git提交。
 定向19测试通过，类型检查与生产构建通过，dist/content.js已更新。完整verify未通过：76文件通过、3文件失败，647测试通过、1断言失败；两个CLI测试导入SyntaxError及extensionConfig的Windows路径分隔符断言，未修改这些无关文件。
 需要在chrome://extensions重新加载OpenTeam，关闭旧工作台后重新打开；真实ChatGPT填写/发送/读取回复尚待此步骤后验收。不要把构建通过当作网页功能通过。
-更新提醒：当前源码含本地已授权补丁，更新前git diff并保留修改，不强制覆盖，也不直接宣称原版安装无源码变更。
+更新提醒：当前源码含本地已授权补丁，更新前git diff并保留修改，不强制覆盖，也不直接宣称原版安装无源码变更。
 
 ChatGPT 回复兼容补丁更新
 在输入框修复后，实际网页已回复，但旧回复选择器依赖的data-message-author-role已不存在。现已在同一适配器新增完成轮次内data-markdown-copy=contents正文提取，明确排除group/user-message与data-markdown-copy=exclude工具栏；保留旧规则并去重。
-定向43测试、typecheck、build通过；完整verify仍存在原先3个文件失败，651测试通过/1断言失败。修复版dist已生成，需重新加载扩展；真实回复回传尚待最新版本验收。
-
+定向43测试、typecheck、build通过；完整verify仍存在原先3个文件失败，651测试通过/1断言失败。修复版dist已生成，需重新加载扩展；真实回复回传尚待最新版本验收。
+

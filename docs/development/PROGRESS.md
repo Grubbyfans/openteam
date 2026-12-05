@@ -143,3 +143,52 @@
 - 说明根目录本地使用说明.txt已将最新验收结果置顶，outputs副本同步。
 - 剩余：Gemini、Claude待用户登录后继续；四站点整体目标仍未完成。无新增阻塞到已验收的双站点能力。
 - 若用户继续四站点验收，先确认Gemini/Claude已在同一Chrome配置登录，再创建指定站点角色并初始化，不重复测试已成功且条件未变的双站点。
+
+## Windows/macOS部署脚本任务
+- 用户要求日常startxx/stopxx及新电脑一键初始化，并追加macOS兼容。
+- 进行中：增加共享Node部署控制器、Windows .cmd、macOS .command；用户级CLI/Skill安装，绝对路径fallback供Codex桌面调用。
+- 设计：源码随便携包携带当前ChatGPT补丁；setup使用npm ci/typecheck/build，再安装CLI和Skill并启动；不自动登录或加载Chrome扩展，不接收未知端口服务、不强杀Node。
+- 新电脑前置：Node.js24+（含npm）、Chrome、Codex桌面；不自动安装系统软件或修改全局npm配置/shell配置。
+- 待执行：隔离目录完整setup与启停验证、Mac入口shell语法检查、打包白名单源码+dist并审查无凭据/浏览器数据。
+- macOS无实机环境，最终只能报告跨平台静态/流程检查，不能宣称Mac实机已通过。
+
+## 跨平台部署脚本交付状态
+- 已完成：startxx.cmd/stopxx.cmd/setupxx.cmd；macOS对应.command；共享local-deploy/openteam-deploy.mjs和daemon-runner.mjs；旧PowerShell启动入口改为转调，不固定C盘/用户名。
+- setup：Node24+预检，npm ci/typecheck/build，Windows Compress-Archive或Mac系统ditto打包dist，用户级CLI（Win APPDATA/npm、Mac ~/.local），用户级Skill及.agents发现链接，追加本机绝对CLI/启动入口，保留自定义Skill，不改shell/npm全局配置。
+- Windows隔离全流程已通过，路径含空格、独立HOME/APPDATA，测试端口19316；Skill绝对路径和发现链接已验证。重复start不新增PID，stop/start/stop幂等通过；假服务19317拒绝start/stop且未被终止。测试daemon清理完成，19305原PID17928、扩展连接保持。
+- macOS：.command POSIX shell语法检查通过，ZIP权限0755；Intel/Apple Silicon路径按动态npm/node解析，系统ditto分支未在Mac实机执行，Mac网页和桌面Skill验收仍待实机。
+- npm安装报告42个依赖审计告警（含开发依赖；32高/3严重），已在说明记录，未擅自升级依赖。
+- 便携包白名单仅源码/public/packages/dist、原版许可证/README、部署脚本及新说明；不含.git/node_modules/.runtime/令牌/日志/聊天记录。打包包含当前ChatGPT补丁。
+- 产物：当前Codex工作目录outputs/OpenTeam-Windows-macOS-Portable.zip、OpenTeam-Chrome-Extension.zip及部署脚本使用说明.txt。
+- 本脚本任务代码和Windows验证已完成；Mac实机及原始Gemini/Claude账号联动仍明确未验收。
+
+- 补充验证完成：控制器会把自身Node目录置于当前进程PATH前端；隔离环境模拟错误Node优先仍完整setup成功，避免npm子脚本误用旧Node。重复初始化后Skill未重复追加、发现链接保留。
+- Windows startxx.cmd/stopxx.cmd快捷入口已实际在隔离环境执行，停服与重复停止通过。测试服务均关闭，当前用户19305服务未关闭。
+
+## 状态终端前台模式任务
+- 目标：startxx打开实时状态终端，Ctrl+C/关闭窗口停服；stopxx仍可从另一终端停止；跨平台入口延续。
+- 代码已完成：run直接承载原版daemon导出函数（同进程），每2秒显示扩展连接/请求数；信号清理与3秒退出保护；外部shutdown关闭前台进程；旧空闲后台可迁移，有pending则拒绝切换。
+- start动作现在Win通过Start-Process打开startxx.cmd、Mac通过open Terminal打开.command；Codex工具调用可返回；startxx直接run，不分离daemon。setup完成后在当前终端进入run。
+- 初轮隔离测试已通过：TTY Ctrl+C端口释放、实时连接/请求数、同进程PID、重复run不重复服务、stop关闭前台、进程终止无孤儿、旧后台迁移。
+- 优化：状态刷新直接用daemon.status快照，避免本机HTTP偶发超时误停服务；只包装当前daemon实例的close来衔接外部stop，不改业务源码。
+- 进行中：最终回归、可见窗口启动验证、用户Skill启动指引更新和重新打包。Mac仍无实机。
+
+- 最终验证：隔离可见状态终端start启动成功，重复start保持同PID，stop退出前台并关闭端口；PTY Ctrl+C通过。动态连接/请求数、硬退出端口释放、旧后台迁移均已验证。
+- 已给当前用户Skill补充本机启动入口，Codex后续用start打开状态终端，不阻塞工具调用。状态快照和关闭均通过导出daemonAPI，不改业务源码。
+- 包装入口改动仅部署脚本；Chrome扩展无需重新加载。接下来更新便携包并在19305打开实际状态终端。
+
+## 状态终端模式交付完成
+- startxx在前台服务终端运行，每2秒刷新；关闭终端/Ctrl+C停服，stopxx正常关闭同一进程。Codex start入口打开独立可见状态终端后返回，用户Skill已配置。
+- 隔离验证完成并清理测试服务；Windows真实19305服务已用新入口启动（最终连接状态以交付工具输出为准）。
+- 便携包和部署说明同步为前台模式。Mac语法检查通过，仍未实机验证关闭Terminal的行为。
+
+- 最新正式服务：状态终端PID11144，19305，扩展已自动重连，pending=0。
+- 旧Portable ZIP写入被拒绝（现有文件不可写/可能被占用），未关闭用户应用或强行覆盖；另生成outputs/OpenTeam-Windows-macOS-Foreground.zip，已校验包含最新前台入口、源码、dist与说明，ZIP完整性及Mac执行权限通过。
+- 状态终端任务已完成：Windows前台行为实测通过；Mac版本同步并过shell语法检查，Mac实机仍待验收。
+
+## 脚本占位名已更正
+- 用户说明xx是待命名占位符；统一命名start-openteam、stop-openteam、setup-openteam，分别保留Windows .cmd与macOS .command。
+- 已核实所有重命名源/目标都在D:\code\openteam根目录，目标不存在后执行rename，不覆盖已有文件。
+- 共享控制器中的启动路径/提示和中文说明已同步；用户Skill只引用共享控制器路径，不引用xx文件名，无需修改。
+- 进行中：新名称启停定向验证及便携包更新；未停止正式19305服务。
+- 新名称定向验收通过：控制器成功通过start-openteam.cmd打开隔离状态终端，stop-openteam.cmd正常停服；Mac三个入口语法检查通过。便携包改为outputs/OpenTeam-Windows-macOS.zip，打包清单同步去掉xx名称。
